@@ -1,0 +1,46 @@
+name: Generate art
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "test, all, backgrounds, characters, or a name"
+        default: "test"
+      count:
+        description: "Variations of each image"
+        default: "2"
+      seed:
+        description: "Seed"
+        default: "1000"
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -n cartoon-art-generator.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: |
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.u2net
+          key: models-v1
+      - env:
+          ONLY: ${{ inputs.only }}
+          COUNT: ${{ inputs.count }}
+          SEED: ${{ inputs.seed }}
+        run: python generate.py --only "$ONLY" --count "$COUNT" --seed "$SEED"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: art-${{ github.run_number }}
+          path: out/
+          retention-days: 14
